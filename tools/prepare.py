@@ -27,7 +27,6 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
-import pyarrow.parquet as pq
 
 # training.dataset 在用到的函数里才导入：它会带进 torch，编码进程用不着，每个进程省一两秒启动和几百 MB 内存
 
@@ -135,6 +134,7 @@ def prepare(inputs: list[str], out: str, tokenizer: str | None = None, val_every
             workers: int | None = None, batch_docs: int | None = None, engine: str = "auto") -> dict:
     """读 parquet 文件的 text 列，每篇后面接一个结束符。每 val_every 篇里拿一篇放进验证集。返回各部分的词数。
     engine：auto、gigatoken、sentencepiece（见文件开头）。workers 是 sentencepiece 引擎的进程数，默认等于 CPU 核数；1 就在本进程里编。"""
+    import pyarrow.parquet as pq
     from training.dataset import ShardWriter, write_meta
 
     tokenizer = tokenizer or default_tokenizer()
@@ -232,6 +232,7 @@ def ensure_tokens(path: str, chat: bool = False, seq_len: int = 2048, tokenizer:
 def prepare_chat(inputs: list[str], out: str, seq_len: int, tokenizer: str | None = None, val_every: int = 1000,
                  train_on: str = "assistant", chunk: int = 20_000) -> dict:
     """对话数据：编码、按 seq_len + 1 打包，写出 train/val 的 .ids.bin 和 .mask.bin。返回各部分的统计。"""
+    import pyarrow.parquet as pq
     from inference.template import ChatFormat
     from inference.tokenizer import Tokenizer
     from training.dataset import pack, write_meta

@@ -1,10 +1,10 @@
 # 昇腾 A5 推理和预训练
 
-从 tinybrain 源码目录运行。先加载服务器上的 CANN 环境，使用已安装配套 PyTorch 和 torch_npu 的 Python 3.11+ 环境。推理读取发布包里的 safetensors 和分词器，准备训练数据时还需要 PyArrow。[TorchNPU 版本对应表](https://github.com/Ascend/pytorch/blob/master/COMPATIBILITY.en.md)
+从 tinybrain 源码目录运行。先加载服务器上的 CANN 环境，使用已安装配套 PyTorch 和 torch_npu 的 Python 3.11+ 环境。推理读取发布包里的 safetensors 和分词器，读取预切词的 token 分片只需要基础依赖。要从 Parquet 生成分片，再安装与环境中 NumPy 兼容的 PyArrow。[TorchNPU 版本对应表](https://github.com/Ascend/pytorch/blob/master/COMPATIBILITY.en.md)
 
 ```bash
 python -c 'import torch, torch_npu; print(torch.__version__, torch_npu.__version__, torch.npu.device_count())'
-python -m pip install -e '.[artifact]' pyarrow
+python -m pip install -e '.[artifact]'
 ```
 
 ## 单卡推理
