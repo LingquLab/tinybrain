@@ -64,3 +64,19 @@ torchrun --standalone --nproc-per-node 2 -m training.train_pretrain \
 | 验证指标、优化器存档和启动元数据 | Gloo；验证指标保留 FP64，优化器状态在 CPU 上汇总 |
 
 该适配器按单节点 2–8 个 rank 建组，8 是当前 native Broadcast 的 rank 上限。已有通信提交失败时会抛出错误。比较单卡和双卡存档时，固定种子、数据和每步总片段数，例如单卡用 `--grad-accum 2`，双卡用 `--grad-accum 1`。
+
+## A5 实机验证
+
+2026-12-03 在单机 Ascend950DT 的物理卡 0、1 上验证了 tinybrain `b248fbe` 和 TileXR `79a29a4`。环境为 CANN 9.2.0、driver 26.2.0.b020、firmware 9.2.0.101.200、PyTorch 2.7.1+cpu 和 torch_npu 2.7.1.post8。PyTorch 的 CPU wheel 加载 torch_npu 后将模型和输入放在 NPU 上。
+
+官方 Small Chat RC1 的 FP32 权重通过发布清单的 SHA-256 校验。在 CPU 和 A5 上用提示词“床前明月光，”各生成 8 个 token，贪心输出 ID 均为 `[22, 22, 24734, 25641, 24074, 24101, 23753, 22]`，续写为“夜凉风起，”（省略换行）。NPU 上另用固定种子采样两次，两次结果一致。
+
+训练使用完整 small 配置（167,401,120 个参数）和仓库分词器。训练集、验证集分别来自基线的中文、英文 README。三次运行使用相同种子、序列长 32 和每步 64 个 token，各完成两次 Adam/Muon 更新。数据准备方法见 [PR #1 的复现命令](https://github.com/LingquLab/tinybrain/pull/1)。
+
+| 配置 | 最终训练损失 | 最终验证损失 | 与双卡 TileXR 存档相比，127 个模型张量的最大绝对差 |
+| --- | ---: | ---: | ---: |
+| 单卡，梯度累积 2 次 | 10.3948 | 10.3913 | 5.13 × 10⁻⁶ |
+| 双卡 HCCL，每个 rank 一个片段 | 10.3948 | 10.3913 | 9.54 × 10⁻⁷ |
+| 双卡 TileXR，每个 rank 一个片段 | 10.3948 | 10.3913 | 0 |
+
+在同一配置的计数运行中，每个 rank 完成 6 次 TileXR AllReduce、141 次 TileXR Broadcast 和 12 次 HCCL Reduce。单卡重新加载双卡存档后生成了 8 个 token；恢复优化器后完成第 3 步，验证损失为 10.3911。此次验证覆盖短序列、dense small 和单节点双卡；长训收敛、MoE 和跨机运行尚待验证。
